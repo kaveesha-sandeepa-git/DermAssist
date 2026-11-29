@@ -11,7 +11,8 @@ Public Mobile Triage: Smartphone users capture guided lesion photos, answer 3–
 Registered Hospital & Clinic Portal: Clinicians pin lesions on a 2D patient body map, upload calibrated dermoscopic/macro lens images, compare baseline vs. follow-up visits side-by-side with synchronized Grad-CAM overlays, and export standardized Oncology Referral PDFs for Apeksha Hospital and provincial cancer units.
 
 Members - 
-SMGM De Silva
-DGK Sandeepa,
-SMD Deepika
+
+SMGM De Silva,\
+DGK Sandeepa\
+SMD Deepika\
 
