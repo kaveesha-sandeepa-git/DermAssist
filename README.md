@@ -11,7 +11,6 @@ Portal B — Registered Hospital & Clinic Portal (Dermatoscopes & Clinical Camer
 # Team Information
 Leader - SMGM de Silva
 
-Members - DGK Sandeepa
-
+Members - DGK Sandeepa,
           SMD Deepika
 
