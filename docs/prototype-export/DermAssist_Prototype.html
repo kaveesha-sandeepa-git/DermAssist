@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DermAssist — Independent Public Triage & Hospital SaaS Prototype (SparkX '26)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F8FAFC; /* 60% Dominant Neutral */
+      color: #1E293B;
+    }
+    .heatmap-overlay {
+      background: radial-gradient(circle at 52% 48%, rgba(220, 38, 38, 0.78) 0%, rgba(217, 119, 6, 0.65) 28%, rgba(2, 132, 199, 0.45) 55%, rgba(15, 41, 66, 0.1) 78%);
+      mix-blend-mode: multiply;
+    }
+    .heatmap-overlay-followup {
+      background: radial-gradient(circle at 50% 50%, rgba(220, 38, 38, 0.88) 0%, rgba(217, 119, 6, 0.78) 38%, rgba(2, 132, 199, 0.5) 65%, rgba(15, 41, 66, 0.12) 85%);
+      mix-blend-mode: multiply;
+    }
+    .lesion-base {
+      background: radial-gradient(circle at 50% 50%, #5c3a21 0%, #8d5b3c 35%, #d6a98a 65%, #e6bfa5 100%);
+    }
+    .lesion-followup {
+      background: radial-gradient(circle at 48% 52%, #3b1e10 0%, #6e3d23 44%, #cfa080 72%, #e6bfa5 100%);
+    }
+    .touch-target {
+      min-height: 48px;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .ai-running-pulse {
+      animation: pulseGlow 1s infinite;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP GLOBAL NAVIGATION BAR -->
+  <header class="bg-[#0F2942] text-white shadow-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3 cursor-pointer" onclick="switchPortal('landing')">
+        <div class="w-9 h-9 rounded-lg bg-[#0D7377] flex items-center justify-center font-bold text-lg shadow-inner border border-teal-400/30">
+          D+
+        </div>
+        <div>
+          <div class="font-bold text-base tracking-tight leading-none">DermAssist</div>
+          <div class="text-[11px] text-teal-200 mt-0.5" data-i18n="tagline">Explainable Skin Triage & Clinical SaaS</div>
+        </div>
+      </div>
+
+      <!-- Independent Portal Switcher -->
+      <nav class="flex flex-wrap items-center bg-[#183B5C] p-1 rounded-xl border border-slate-600/50 gap-1" aria-label="Portal Switcher">
+        <button id="nav-landing" onclick="switchPortal('landing')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-[#0284C7] text-white">
+          Home
+        </button>
+        <button id="nav-public" onclick="switchPortal('public')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white transition">
+          Portal A: Public Mobile App
+        </button>
+        <button id="nav-register" onclick="switchPortal('register')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white transition">
+          Hospital Sign Up (SaaS)
+        </button>
+        <button id="nav-clinic" onclick="switchPortal('clinic')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white transition">
+          Portal B: Hospital SaaS
+        </button>
+      </nav>
+
+      <!-- Trilingual Switcher -->
+      <div class="flex items-center gap-1 bg-[#183B5C] p-1 rounded-lg border border-slate-600/50" role="group" aria-label="Language Selector">
+        <button onclick="setLang('en')" id="lang-en" class="px-2.5 py-1 rounded text-xs font-semibold bg-[#0284C7] text-white">EN</button>
+        <button onclick="setLang('si')" id="lang-si" class="px-2.5 py-1 rounded text-xs font-semibold text-slate-200 hover:text-white">සිංහල</button>
+        <button onclick="setLang('ta')" id="lang-ta" class="px-2.5 py-1 rounded text-xs font-semibold text-slate-200 hover:text-white">தமிழ்</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- PERSISTENT SAFETY BANNER -->
+  <div class="bg-[#E0F2FE] border-b border-sky-200 text-[#0F2942] text-xs px-4 py-2 text-center font-medium">
+    <span class="inline-block px-2 py-0.5 rounded bg-[#0F2942] text-white text-[10px] font-bold mr-1.5 uppercase">Decision Support Only</span>
+    <span data-i18n="safetyBanner">DermAssist provides AI-assisted preliminary screening and clinical documentation support—not a standalone medical diagnosis.</span>
+  </div>
+
+  <!-- MAIN CONTENT AREA -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+
+    <!-- ==================== 0. LANDING / INDEPENDENT PORTALS SELECTION ==================== -->
+    <section id="view-landing" class="space-y-8">
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 shadow-sm">
+        <div class="max-w-3xl">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-teal-50 text-[#0D7377] border border-teal-200 mb-3">
+            Two Independent Applications • Domain-Dedicated AI
+          </span>
+          <h1 class="text-2xl md:text-3xl font-bold text-[#0F2942] leading-tight" data-i18n="heroTitle">
+            Accessible Citizen Self-Check & Standalone Hospital Skin Cancer SaaS
+          </h1>
+          <p class="text-slate-600 mt-3 text-sm md:text-base leading-relaxed" data-i18n="heroDesc">
+            DermAssist operates as two independent, purpose-built solutions: a free, zero-login mobile screening tool for Sri Lankan citizens, and an isolated multi-tenant SaaS platform where hospitals register patients, capture clinical lesion photos, run AI analysis, and manage oncology referrals.
+          </p>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-6 mt-8">
+          <!-- Card A: Independent Public Mobile App -->
+          <div class="rounded-2xl border-2 border-teal-600/20 bg-[#F8FAFC] p-6 flex flex-col justify-between hover:border-[#0D7377] transition shadow-sm">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <span class="px-3 py-1 rounded-lg bg-[#0D7377] text-white text-xs font-bold">INDEPENDENT APP A • B2C PUBLIC</span>
+                <span class="text-xs font-semibold text-[#0D7377]">Zero-Login • Smartphone AI</span>
+              </div>
+              <h2 class="text-xl font-bold text-[#0F2942]" data-i18n="cardATitle">Public Mobile Skin Self-Check</h2>
+              <p class="text-sm text-slate-600 mt-2 leading-relaxed" data-i18n="cardADesc">
+                A standalone smartphone screening tool for everyday adults and outdoor workers. No account or hospital link required—capture a photo, answer 3 ABCDE questions, inspect a Grad-CAM heatmap, and find your nearest district dermatology clinic.
+              </p>
+              <ul class="mt-4 space-y-1.5 text-xs text-slate-700 font-medium">
+                <li>✓ Automated Blur & Brightness Quality Gate (with Retake Recovery)</li>
+                <li>✓ Smartphone-Trained EfficientNet-B0 (PAD-UFES-20) + Grad-CAM</li>
+                <li>✓ Plain-Language RAG Guidance (EN / සිංහල / தமிழ்) & District Clinic Finder</li>
+              </ul>
+            </div>
+            <button onclick="switchPortal('public')" class="mt-6 w-full touch-target bg-[#0284C7] hover:bg-sky-700 text-white font-semibold rounded-xl py-3 px-4 text-sm shadow transition flex items-center justify-center gap-2">
+              <span data-i18n="launchPublic">Open Public Mobile App</span> →
+            </button>
+          </div>
+
+          <!-- Card B: Independent Hospital & Clinic SaaS -->
+          <div class="rounded-2xl border-2 border-[#0F2942]/20 bg-[#F8FAFC] p-6 flex flex-col justify-between hover:border-[#0F2942] transition shadow-sm">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <span class="px-3 py-1 rounded-lg bg-[#0F2942] text-white text-xs font-bold">INDEPENDENT PLATFORM B • B2B SAAS</span>
+                <span class="text-xs font-semibold text-[#0F2942]">Hospital & Clinic Workspace</span>
+              </div>
+              <h2 class="text-xl font-bold text-[#0F2942]" data-i18n="cardBTitle">Hospital & Skin Clinic SaaS</h2>
+              <p class="text-sm text-slate-600 mt-2 leading-relaxed" data-i18n="cardBDesc">
+                A self-contained clinical SaaS for hospitals and skin clinics. Register your hospital, enroll skin cancer/lesion patients directly, capture dermoscopic or macro lesion photos on-site, run the clinical AI service, and export Apeksha Hospital referral PDFs.
+              </p>
+              <ul class="mt-4 space-y-1.5 text-xs text-slate-700 font-medium">
+                <li>✓ Self-Service Hospital Registration & Isolated Patient Registry</li>
+                <li>✓ On-Site Clinical Photo Capture → Automated ISIC AI & Grad-CAM Pipeline</li>
+                <li>✓ Longitudinal Visit Comparison & Standardized Apeksha Referral PDF</li>
+              </ul>
+            </div>
+            <div class="mt-6 grid grid-cols-2 gap-3">
+              <button onclick="switchPortal('register')" class="touch-target bg-white hover:bg-slate-100 text-[#0F2942] border-2 border-[#0F2942] font-semibold rounded-xl py-3 px-3 text-xs transition">
+                Register Hospital
+              </button>
+              <button onclick="switchPortal('clinic')" class="touch-target bg-[#0F2942] hover:bg-slate-800 text-white font-semibold rounded-xl py-3 px-3 text-xs shadow transition">
+                Open Hospital SaaS →
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 1. PORTAL A: STANDALONE PUBLIC MOBILE APP ==================== -->
+    <section id="view-public" class="hidden">
+      <div class="flex flex-col lg:flex-row gap-8 items-start justify-center">
+
+        <!-- Mobile Device Frame -->
+        <div class="w-full max-w-[400px] mx-auto lg:mx-0 bg-white rounded-[2rem] border-4 border-[#0F2942] shadow-xl overflow-hidden flex flex-col">
+          <!-- Mobile App Header -->
+          <div class="bg-[#0D7377] text-white px-5 py-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-xs uppercase tracking-wider text-teal-200 font-semibold">Zero-Login • Private Session</div>
+                <div class="font-bold text-base" data-i18n="mobHeader">Public Skin Check</div>
+              </div>
+              <button onclick="resetPublicFlow()" class="text-xs bg-white/15 hover:bg-white/25 px-2.5 py-1.5 rounded-lg font-medium">
+                Restart
+              </button>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5 mt-3">
+              <div id="mob-prog-1" class="h-1.5 rounded-full bg-white"></div>
+              <div id="mob-prog-2" class="h-1.5 rounded-full bg-white/30"></div>
+              <div id="mob-prog-3" class="h-1.5 rounded-full bg-white/30"></div>
+              <div id="mob-prog-4" class="h-1.5 rounded-full bg-white/30"></div>
+            </div>
+          </div>
+
+          <!-- Mobile Body -->
+          <div class="p-5 flex-1 bg-[#F8FAFC] space-y-4">
+
+            <!-- SCREEN A1: GUIDED CAPTURE -->
+            <div id="mob-step-1" class="space-y-4">
+              <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-bold text-[#0D7377] uppercase">Step 1 of 4 • Guided Capture</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">Lighting: Good</span>
+                </div>
+                <p class="text-xs text-slate-600 mb-3" data-i18n="captureHint">
+                  Center the skin spot inside the circle. Keep your phone 15 cm away in bright natural light.
+                </p>
+
+                <div class="relative h-52 rounded-xl bg-slate-900 overflow-hidden flex items-center justify-center border-2 border-slate-700">
+                  <div class="w-full h-full lesion-base opacity-95 flex items-center justify-center">
+                    <div class="w-36 h-36 rounded-full border-2 border-dashed border-white shadow-[0_0_0_999px_rgba(15,23,42,0.45)] flex items-center justify-center">
+                      <span class="text-[10px] text-white/90 bg-black/50 px-2 py-0.5 rounded">Target Lesion</span>
+                    </div>
+                  </div>
+                  <div class="absolute bottom-2 inset-x-2 flex justify-between text-[10px] text-white bg-black/60 px-2.5 py-1 rounded-lg">
+                    <span>Focus: Sharp</span>
+                    <span>Model: PAD-UFES-20</span>
+                  </div>
+                </div>
+
+                <label class="flex items-start gap-2.5 mt-3 text-xs text-slate-700 cursor-pointer">
+                  <input type="checkbox" id="consent-check" checked class="mt-0.5 w-4 h-4 accent-[#0284C7]" />
+                  <span data-i18n="consentText">I understand this tool provides preliminary screening support only and does not replace a doctor.</span>
+                </label>
+              </div>
+
+              <button onclick="goMobileStep(2)" class="w-full touch-target bg-[#0284C7] hover:bg-sky-700 text-white font-semibold rounded-xl py-3 text-sm shadow transition">
+                <span data-i18n="btnCapture">Capture & Check Image Quality</span>
+              </button>
+              <button onclick="goMobileStep('error')" class="w-full touch-target bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 font-semibold rounded-xl py-2.5 text-xs transition">
+                Simulate Blurry / Dark Photo (Test Recovery Path)
+              </button>
+            </div>
+
+            <!-- SCREEN A2 (ERROR STATE) -->
+            <div id="mob-step-error" class="hidden space-y-4">
+              <div class="bg-white p-5 rounded-xl border-2 border-amber-500 shadow-sm space-y-3">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold">
+                  ⚠ Image Quality Check Failed
+                </div>
+                <h3 class="font-bold text-base text-[#0F2942]">Photo Too Blurry / Low Brightness</h3>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  To prevent misleading AI results, DermAssist rejected this image (Blur Score: 34/100). Please retake the photo:
+                </p>
+                <ul class="text-xs text-slate-700 space-y-1.5 bg-amber-50/70 p-3 rounded-lg border border-amber-200">
+                  <li>1. Move to a well-lit area or turn on camera flash.</li>
+                  <li>2. Tap the screen to focus directly on the skin spot.</li>
+                  <li>3. Hold steady at ~15 cm distance.</li>
+                </ul>
+              </div>
+              <button onclick="goMobileStep(1)" class="w-full touch-target bg-[#0284C7] hover:bg-sky-700 text-white font-semibold rounded-xl py-3 text-sm shadow">
+                ← Retake Photo
+              </button>
+            </div>
+
+            <!-- SCREEN A3: ADAPTIVE ABCDE QUESTION CARDS -->
+            <div id="mob-step-2" class="hidden space-y-4">
+              <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-[#0D7377] uppercase">Step 2 of 4 • Adaptive ABCDE Check</span>
+                  <span id="q-counter" class="text-xs font-semibold text-slate-500">Question 1 of 3</span>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-teal-50/60 border border-teal-200">
+                  <div class="text-[11px] font-bold text-[#0D7377] uppercase mb-1" id="q-category">E — Evolution / Recent Change</div>
+                  <h3 class="font-bold text-base text-[#0F2942] leading-snug" id="q-text">
+                    Has this mole or spot grown larger or changed shape over the last 3 months?
+                  </h3>
+                  <p class="text-xs text-slate-600 mt-1.5" id="q-helper">
+                    Compare with older photos or ask a family member if the edges look wider.
+                  </p>
+                </div>
+
+                <div class="space-y-2.5">
+                  <button onclick="answerQuestion('Yes')" class="w-full touch-target bg-[#0284C7] hover:bg-sky-700 text-white font-semibold rounded-xl px-4 text-sm text-left flex justify-between items-center shadow-sm">
+                    <span>Yes, I noticed change</span>
+                    <span>→</span>
+                  </button>
+                  <button onclick="answerQuestion('No')" class="w-full touch-target bg-white hover:bg-slate-100 text-[#0F2942] border border-slate-300 font-semibold rounded-xl px-4 text-sm text-left flex justify-between items-center">
+                    <span>No change noticed</span>
+                    <span>→</span>
+                  </button>
+                  <button onclick="answerQuestion('Not Sure')" class="w-full touch-target bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 font-medium rounded-xl px-4 text-sm text-left flex justify-between items-center">
+                    <span>Not sure</span>
+                    <span>→</span>
+                  </button>
+                </div>
+              </div>
+
+              <button onclick="prevQuestion()" class="w-full touch-target bg-white border border-slate-300 text-slate-700 font-semibold rounded-xl py-2.5 text-xs">
+                ← Previous Step
+              </button>
+            </div>
+
+            <!-- SCREEN A4: EXPLAINABLE RESULT -->
+            <div id="mob-step-3" class="hidden space-y-3.5">
+              <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-[#0D7377] uppercase">Step 3 of 4 • XAI Screening Result</span>
+                  <button onclick="toggleMobHeatmap()" id="mob-hm-toggle" class="text-[11px] px-2.5 py-1 rounded-lg bg-[#0284C7] text-white font-semibold">
+                    Heatmap: ON
+                  </button>
+                </div>
+
+                <div class="relative h-44 rounded-xl overflow-hidden border border-slate-200 lesion-base">
+                  <div id="mob-heatmap-layer" class="absolute inset-0 heatmap-overlay transition-opacity duration-300"></div>
+                  <div class="absolute bottom-2 left-2 right-2 bg-white/95 backdrop-blur px-2.5 py-1 rounded text-[10px] text-slate-700 font-medium shadow-sm">
+                    Grad-CAM: Warm colors highlight irregular border regions that influenced the AI.
+                  </div>
+                </div>
+
+                <div class="p-3 rounded-xl bg-red-50 border border-red-200">
+                  <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-700">Risk Fusion Concern Level:</span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-[#DC2626] text-white text-xs font-bold">
+                      ▲ HIGH CONCERN
+                    </span>
+                  </div>
+                  <div class="grid grid-cols-3 gap-1 h-2 rounded-full overflow-hidden bg-slate-200">
+                    <div class="bg-[#16A34A]/30"></div>
+                    <div class="bg-[#D97706]/30"></div>
+                    <div class="bg-[#DC2626]"></div>
+                  </div>
+                  <div class="flex justify-between text-[10px] font-semibold text-slate-500 mt-1">
+                    <span>LOW</span>
+                    <span>MODERATE</span>
+                    <span class="text-[#DC2626] font-bold">HIGH</span>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="text-xs font-bold text-[#0F2942] mb-1">Why was this flagged?</div>
+                  <ul class="text-xs text-slate-700 space-y-1 list-disc pl-4">
+                    <li>Visual pattern asymmetry detected by EfficientNet-B0</li>
+                    <li>Reported recent lesion growth / shape change</li>
+                    <li>Reported multi-color / uneven pigmentation</li>
+                  </ul>
+                </div>
+
+                <details class="bg-[#F8FAFC] border border-slate-200 rounded-lg p-2.5 text-xs">
+                  <summary class="font-semibold text-[#0284C7] cursor-pointer">View Plain-Language RAG Guidance & Sources</summary>
+                  <p class="text-slate-600 mt-2 leading-relaxed" data-i18n="ragText">
+                    A changing or multicolored skin spot should be examined by a dermatologist using a dermatoscope. Early evaluation at a regional skin clinic allows simple, timely treatment if needed.
+                  </p>
+                  <div class="mt-2 pt-2 border-t border-slate-200 text-[10px] text-slate-500">
+                    Sources: Sri Lanka NCCP Skin Health Guide; NICE NG12 Referral Criteria.
+                  </div>
+                </details>
+              </div>
+
+              <button onclick="goMobileStep(4)" class="w-full touch-target bg-[#0284C7] hover:bg-sky-700 text-white font-semibold rounded-xl py-3 text-sm shadow">
+                Find Nearest Dermatology Clinic →
+              </button>
+            </div>
+
+            <!-- SCREEN A5: STANDALONE DISTRICT CLINIC FINDER -->
+            <div id="mob-step-4" class="hidden space-y-3.5">
+              <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+                <span class="text-xs font-bold text-[#0D7377] uppercase">Step 4 of 4 • Care Guidance</span>
+                <h3 class="font-bold text-base text-[#0F2942]">Visit a District Skin Clinic First</h3>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  You do <strong>not</strong> need to travel straight to Apeksha Hospital (Maharagama) for an initial skin check. Visit your local government OPD dermatology clinic or a registered skin specialist first:
+                </p>
+
+                <div>
+                  <label for="district-select" class="block text-xs font-bold text-[#0F2942] mb-1">Select Your District:</label>
+                  <select id="district-select" onchange="updateClinicCard()" class="w-full touch-target rounded-xl border border-slate-300 px-3 text-xs font-semibold text-[#0F2942] bg-white">
+                    <option value="colombo">Colombo District</option>
+                    <option value="kandy">Kandy District</option>
+                    <option value="galle">Galle District</option>
+                    <option value="anuradhapura">Anuradhapura District</option>
+                  </select>
+                </div>
+
+                <div id="clinic-result-card" class="p-3.5 rounded-xl bg-teal-50 border border-teal-200 space-y-1">
+                  <div class="text-[11px] font-bold text-[#0D7377] uppercase">Recommended First-Contact Clinic</div>
+                  <div class="font-bold text-sm text-[#0F2942]" id="clinic-name">National Hospital of Sri Lanka (NHSL) — Dermatology Unit</div>
+                  <div class="text-xs text-slate-600" id="clinic-hours">OPD Skin Clinic: Mon–Sat, 8:00 AM – 12:00 PM</div>
+                  <div class="text-[11px] text-slate-500 pt-1" id="clinic-pathway">Tertiary Oncology Link: Coordinates with Apeksha Hospital, Maharagama only if biopsy confirms malignancy.</div>
+                </div>
+
+                <button onclick="downloadSummaryAlert()" id="btn-download-card" class="w-full touch-target bg-[#0284C7] hover:bg-sky-700 text-white font-semibold rounded-xl py-2.5 text-xs shadow">
+                  Save 1-Page Personal Summary Card
+                </button>
+              </div>
+
+              <button onclick="goMobileStep(3)" class="w-full touch-target bg-white border border-slate-300 text-slate-700 font-semibold rounded-xl py-2.5 text-xs">
+                ← Back to Screening Result
+              </button>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Companion Information Card (Explaining Standalone Citizen App) -->
+        <div class="flex-1 max-w-xl bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-1 rounded bg-teal-50 text-[#0D7377] text-xs font-bold">Standalone B2C Citizen App</span>
+            <span class="text-xs text-slate-500">No Account • No Cloud Patient Record</span>
+          </div>
+          <h3 class="text-lg font-bold text-[#0F2942]">Privacy-First Self-Screening for Sri Lankan Citizens</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Portal A is completely independent from the hospital SaaS system. Citizens do not create accounts, enter national ID numbers, or transmit personal records to any hospital database—removing privacy fears and encouraging early self-checks among outdoor workers and rural communities.
+          </p>
+          <div class="grid sm:grid-cols-2 gap-3 text-xs pt-1">
+            <div class="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200">
+              <div class="font-bold text-[#0F2942] mb-1">1. Smartphone Domain AI</div>
+              <p class="text-slate-600">Uses EfficientNet-B0 weights trained specifically on consumer smartphone photos (PAD-UFES-20) rather than clinical dermoscopes.</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200">
+              <div class="font-bold text-[#0F2942] mb-1">2. Local Clinic Navigation</div>
+              <p class="text-slate-600">Guides users to their district dermatology clinic first, easing fear of immediate travel to Apeksha Hospital.</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==================== 1.5 HOSPITAL SAAS REGISTRATION & ONBOARDING ==================== -->
+    <section id="view-register" class="hidden">
+      <div class="max-w-3xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="bg-[#0F2942] text-white p-6">
+          <span class="px-2.5 py-1 rounded bg-[#0D7377] text-white text-[11px] font-bold uppercase">Standalone B2B Clinical SaaS</span>
+          <h2 class="text-xl font-bold mt-2">Register Your Hospital or Dermatology Clinic</h2>
+          <p class="text-xs text-slate-300 mt-1">
+            Create an isolated hospital workspace to register skin cancer patients, capture clinical lesion photos on-site, run AI analysis, and manage oncology referrals.
+          </p>
+        </div>
+
+        <form onsubmit="registerHospitalTenant(event)" class="p-6 space-y-5 text-xs">
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block font-bold text-[#0F2942] mb-1">Hospital / Clinic Name *</label>
+              <input type="text" id="reg-hosp-name" required value="Kandy Skin & Laser Specialist Clinic" class="w-full touch-target rounded-xl border border-slate-300 px-3.5 text-slate-800 font-medium" />
+            </div>
+            <div>
+              <label class="block font-bold text-[#0F2942] mb-1">Facility Type *</label>
+              <select id="reg-hosp-type" class="w-full touch-target rounded-xl border border-slate-300 px-3.5 text-slate-800 font-medium bg-white">
+                <option value="Private Dermatology Clinic">Private Dermatology Clinic (PHSRC Registered)</option>
+                <option value="Government Teaching / Base Hospital">Government Teaching / District General Hospital</option>
+                <option value="Surgical / Oncology Unit">Surgical / Provincial Oncology Unit</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-[#0F2942] mb-1">District *</label>
+              <select id="reg-hosp-district" class="w-full touch-target rounded-xl border border-slate-300 px-3.5 text-slate-800 font-medium bg-white">
+                <option value="Kandy">Kandy District</option>
+                <option value="Colombo">Colombo District</option>
+                <option value="Galle">Galle District</option>
+                <option value="Anuradhapura">Anuradhapura District</option>
+                <option value="Jaffna">Jaffna District</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-[#0F2942] mb-1">PHSRC / Ministry Facility Reg. No *</label>
+              <input type="text" id="reg-hosp-license" required value="PHSRC/MC/2026/0418" class="w-full touch-target rounded-xl border border-slate-300 px-3.5 text-slate-800 font-medium" />
+            </div>
+            <div>
+              <label class="block font-bold text-[#0F2942] mb-1">Lead Dermatologist / Admin Name *</label>
+              <input type="text" id="reg-doc-name" required value="Dr. S. Wickramasinghe" class="w-full touch-target rounded-xl border border-slate-300 px-3.5 text-slate-800 font-medium" />
+            </div>
+            <div>
+              <label class="block font-bold text-[#0F2942] mb-1">SLMC Registration Number *</label>
+              <input type="text" id="reg-doc-slmc" required value="SLMC #31094" class="w-full touch-target rounded-xl border border-slate-300 px-3.5 text-slate-800 font-medium" />
+            </div>
+          </div>
+
+          <!-- SaaS Subscription Tier Selector -->
+          <div>
+            <label class="block font-bold text-[#0F2942] mb-2">Select SaaS Workspace Tier</label>
+            <div class="grid sm:grid-cols-3 gap-3">
+              <label class="p-3.5 rounded-xl border-2 border-[#0284C7] bg-sky-50/60 cursor-pointer">
+                <input type="radio" name="saas-plan" value="Clinic Pro" checked class="accent-[#0284C7] mr-1.5" />
+                <span class="font-bold text-[#0F2942]">Clinic Pro (SaaS)</span>
+                <p class="text-[11px] text-slate-600 mt-1">Unlimited patient enrollments, ISIC dermoscopy AI, longitudinal tracking & Apeksha PDF export.</p>
+              </label>
+              <label class="p-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC] cursor-pointer">
+                <input type="radio" name="saas-plan" value="Starter Clinic" class="accent-[#0284C7] mr-1.5" />
+                <span class="font-bold text-[#0F2942]">Starter Clinic (Free)</span>
+                <p class="text-[11px] text-slate-600 mt-1">Up to 30 active patient records/month with clinical photo AI analysis.</p>
+              </label>
+              <label class="p-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC] cursor-pointer">
+                <input type="radio" name="saas-plan" value="Public Hospital Tier" class="accent-[#0284C7] mr-1.5" />
+                <span class="font-bold text-[#0F2942]">Public Hospital Tier</span>
+                <p class="text-[11px] text-slate-600 mt-1">Zero-cost institutional access for government OPD skin clinics & cancer units.</p>
+              </label>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
+            <span class="text-[11px] text-slate-500">Each hospital tenant manages its own isolated patient registry and clinical imaging.</span>
+            <button type="submit" class="touch-target px-6 py-3 rounded-xl bg-[#0284C7] hover:bg-sky-700 text-white font-bold text-xs shadow">
+              Complete Registration & Enter Hospital SaaS →
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== 2. PORTAL B: STANDALONE HOSPITAL & CLINIC SAAS WORKSPACE ==================== -->
+    <section id="view-clinic" class="hidden">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col md:flex-row min-h-[660px]">
+
+        <!-- Left Clinical Sidebar (30% Deep Slate Navy #0F2942) -->
+        <aside class="w-full md:w-64 bg-[#0F2942] text-white p-5 flex flex-col justify-between">
+          <div class="space-y-5">
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] uppercase tracking-wider text-sky-300 font-bold" id="tenant-plan-badge">SAAS • CLINIC PRO</span>
+                <button onclick="switchPortal('register')" class="text-[10px] underline text-teal-300 hover:text-white">Register / Switch</button>
+              </div>
+              <div class="font-bold text-base mt-1 leading-snug" id="tenant-hosp-title">Dermatology Unit — NHSL</div>
+              <div class="text-xs text-slate-300 mt-0.5" id="tenant-doc-subtitle">Dr. N. Jayawardena (SLMC #28419)</div>
+              <div class="text-[11px] text-teal-300 mt-0.5" id="tenant-hosp-meta">Colombo District • Verified Tenant</div>
+            </div>
+
+            <!-- Sequential Hospital Clinical Workflow -->
+            <div class="space-y-1.5">
+              <button onclick="switchClinicTab('patients')" id="ctab-patients" class="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-[#0284C7] text-white transition">
+                1. Hospital Patient Registry
+              </button>
+              <button onclick="switchClinicTab('capture')" id="ctab-capture" class="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-200 hover:bg-white/10 transition">
+                2. Capture Photo & Run AI
+              </button>
+              <button onclick="switchClinicTab('compare')" id="ctab-compare" class="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-200 hover:bg-white/10 transition">
+                3. Longitudinal Comparison
+              </button>
+              <button onclick="switchClinicTab('referral')" id="ctab-referral" class="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-200 hover:bg-white/10 transition">
+                4. XAI & Apeksha Referral
+              </button>
+            </div>
+
+            <!-- Active Patient Summary Box -->
+            <div class="p-3.5 rounded-xl bg-[#183B5C] border border-slate-600/50 text-xs space-y-1.5">
+              <div class="text-sky-300 font-bold uppercase text-[10px]">Active Patient Record</div>
+              <div class="font-bold text-sm" id="sidebar-pt-id">PT-2026-084</div>
+              <div class="text-slate-300" id="sidebar-pt-demo">K. M. Bandara • 54M • Farmer</div>
+              <div class="pt-1">
+                <span id="sidebar-pt-status" class="px-2 py-0.5 rounded bg-red-500/20 text-red-200 border border-red-400/40 text-[10px] font-bold">
+                  HIGH • Biopsy Scheduled
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="text-[11px] text-slate-400 pt-5 border-t border-slate-700/70">
+            Hospital-Captured Imaging • ISIC AI Engine
+          </div>
+        </aside>
+
+        <!-- Right Clinical Workspace (60% Light Neutral Canvas) -->
+        <div class="flex-1 p-6 bg-[#F8FAFC] space-y-6">
+
+          <!-- STEP 1: HOSPITAL PATIENT REGISTRY -->
+          <div id="clinic-panel-patients" class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+              <div>
+                <h2 class="text-lg font-bold text-[#0F2942]">Step 1: Hospital Skin Cancer & Lesion Patient Registry</h2>
+                <p class="text-xs text-slate-600">Register patients visiting your hospital, then capture clinical lesion photos to trigger AI screening and longitudinal tracking.</p>
+              </div>
+              <button onclick="openNewPatientModal()" class="px-4 py-2.5 rounded-xl bg-[#0284C7] hover:bg-sky-700 text-white text-xs font-bold shadow">
+                + Register New Patient
+              </button>
+            </div>
+
+            <!-- KPI Summary Strip -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+                <div class="text-slate-500">Registered Patients</div>
+                <div class="text-xl font-bold text-[#0F2942] mt-0.5" id="kpi-total-pts">4</div>
+              </div>
+              <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+                <div class="text-slate-500">Awaiting Clinical Photo</div>
+                <div class="text-xl font-bold text-[#0284C7] mt-0.5" id="kpi-pending-pts">1</div>
+              </div>
+              <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+                <div class="text-slate-500">AI Flagged: High Concern</div>
+                <div class="text-xl font-bold text-[#DC2626] mt-0.5" id="kpi-high-pts">2</div>
+              </div>
+              <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+                <div class="text-slate-500">Referred to Apeksha</div>
+                <div class="text-xl font-bold text-[#0D7377] mt-0.5">1</div>
+              </div>
+            </div>
+
+            <!-- Search & Filter Bar -->
+            <div class="flex flex-wrap gap-3 items-center justify-between">
+              <input type="text" id="patient-search" onkeyup="filterPatients()" placeholder="Search by Patient ID, Name, or District..." class="w-full sm:w-72 rounded-xl border border-slate-300 px-3.5 py-2 text-xs bg-white" />
+              <div class="flex flex-wrap gap-1.5 text-xs">
+                <button onclick="setStatusFilter('ALL')" class="px-3 py-1.5 rounded-lg bg-[#0F2942] text-white font-semibold">All Patients</button>
+                <button onclick="setStatusFilter('PENDING')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 font-semibold">Awaiting Photo</button>
+                <button onclick="setStatusFilter('HIGH')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 font-semibold">High Concern</button>
+              </div>
+            </div>
+
+            <!-- Patient Management Table -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-[#0F2942] text-white">
+                    <th class="py-3 px-4">Patient ID</th>
+                    <th class="py-3 px-4">Patient & Demographics</th>
+                    <th class="py-3 px-4">Anatomical Lesion Site</th>
+                    <th class="py-3 px-4">AI Screening Status</th>
+                    <th class="py-3 px-4">Clinical Care Stage</th>
+                    <th class="py-3 px-4 text-right">Next Clinical Action</th>
+                  </tr>
+                </thead>
+                <tbody id="patient-table-body" class="divide-y divide-slate-200">
+                  <!-- Populated by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- STEP 2: HOSPITAL PHOTO CAPTURE & ONWARD AI SERVICE EXECUTION -->
+          <div id="clinic-panel-capture" class="hidden space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+              <div>
+                <h2 class="text-lg font-bold text-[#0F2942]">Step 2: Clinical Lesion Photo Capture & AI Service (<span id="bm-pt-label">PT-2026-084</span>)</h2>
+                <p class="text-xs text-slate-600">Pin the lesion on the patient's body map, capture or upload a clinical lens photo, and run the ISIC AI service.</p>
+              </div>
+              <button onclick="switchClinicTab('compare')" id="btn-to-compare" class="px-4 py-2 rounded-xl bg-[#0F2942] hover:bg-slate-800 text-white text-xs font-semibold shadow">
+                View Longitudinal Comparison →
+              </button>
+            </div>
+
+            <div class="grid lg:grid-cols-12 gap-6">
+              <!-- Interactive 2D Body Map -->
+              <div class="lg:col-span-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col items-center">
+                <div class="w-full flex justify-between items-center mb-2">
+                  <span class="text-xs font-bold text-[#0F2942]">Patient Body Map</span>
+                  <span class="text-[11px] text-[#0284C7] font-semibold">Click pin to select</span>
+                </div>
+
+                <svg viewBox="0 0 200 340" class="h-60 w-auto select-none">
+                  <circle cx="100" cy="32" r="18" fill="#E2E8F0" stroke="#94A3B8" stroke-width="2"/>
+                  <path d="M72 56 L128 56 L142 145 L126 148 L120 95 L120 185 L126 315 L106 315 L100 205 L94 315 L74 315 L80 185 L80 95 L74 148 L58 145 Z" fill="#E2E8F0" stroke="#94A3B8" stroke-width="2"/>
+                  <g class="cursor-pointer" onclick="selectLesion('L1')">
+                    <circle cx="135" cy="122" r="11" fill="#0284C7" fill-opacity="0.25"/>
+                    <circle cx="135" cy="122" r="6" fill="#0284C7" stroke="#FFFFFF" stroke-width="2"/>
+                    <text x="146" y="125" font-size="10" font-weight="bold" fill="#0F2942">#L1</text>
+                  </g>
+                  <g class="cursor-pointer" onclick="selectLesion('L2')">
+                    <circle cx="92" cy="88" r="11" fill="#0D7377" fill-opacity="0.15"/>
+                    <circle cx="92" cy="88" r="6" fill="#0D7377" stroke="#FFFFFF" stroke-width="2"/>
+                    <text x="68" y="91" font-size="10" font-weight="bold" fill="#0F2942">#L2</text>
+                  </g>
+                </svg>
+
+                <div class="w-full space-y-2 mt-2 text-xs">
+                  <button onclick="selectLesion('L1')" id="btn-lesion-L1" class="w-full p-2.5 rounded-lg border-2 border-[#0284C7] bg-sky-50 text-left">
+                    <div class="font-bold text-[#0F2942]" id="pin-l1-title">#L1 • Primary Lesion Site</div>
+                    <div class="text-[10px] text-slate-600" id="pin-l1-sub">Ready for Hospital Imaging</div>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Hospital Camera Capture + Onward AI Pipeline -->
+              <div class="lg:col-span-8 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h3 class="font-bold text-sm text-[#0F2942]" id="selected-lesion-title">Clinical Imaging Station — Lesion #L1</h3>
+                  <div class="flex rounded-lg border border-slate-300 overflow-hidden text-xs font-semibold">
+                    <button onclick="setLensMode('dermoscope')" id="lens-derm" class="px-3 py-1.5 bg-[#0F2942] text-white">Dermoscope Lens (10x)</button>
+                    <button onclick="setLensMode('macro')" id="lens-macro" class="px-3 py-1.5 bg-white text-slate-700">Macro DSLR</button>
+                  </div>
+                </div>
+
+                <!-- Clinical Viewfinder / Captured Photo Canvas -->
+                <div id="clinic-capture-box" class="relative h-52 rounded-xl overflow-hidden border-2 border-dashed border-slate-300 bg-slate-900 flex flex-col items-center justify-center text-white">
+                  <!-- Pre-Capture State -->
+                  <div id="pre-capture-view" class="text-center p-4 space-y-2">
+                    <div class="w-12 h-12 rounded-full bg-white/10 mx-auto flex items-center justify-center text-xl">📷</div>
+                    <div class="font-bold text-sm">Hospital Camera / Dermatoscope Ready</div>
+                    <p class="text-[11px] text-slate-300 max-w-md">
+                      Position the polarized dermatoscope or calibrated macro camera over the patient's lesion, then capture to run the ISIC AI service.
+                    </p>
+                  </div>
+
+                  <!-- Post-Capture State (Hidden until hospital takes photo) -->
+                  <div id="post-capture-view" class="hidden w-full h-full relative lesion-followup flex items-center justify-center">
+                    <div id="capture-hm-overlay" class="absolute inset-0 heatmap-overlay-followup transition-opacity duration-300"></div>
+                    <div class="relative z-10 w-44 border-t-2 border-b-2 border-dashed border-sky-300 py-6 flex items-center justify-between px-1">
+                      <span class="w-2 h-2 rounded-full bg-[#0284C7]"></span>
+                      <span class="bg-[#0F2942]/95 text-white text-[11px] font-bold px-2.5 py-0.5 rounded shadow">
+                        Calibrated: 6.4 mm
+                      </span>
+                      <span class="w-2 h-2 rounded-full bg-[#0284C7]"></span>
+                    </div>
+                    <div class="absolute top-2 left-2 bg-black/70 text-white text-[10px] px-2.5 py-1 rounded" id="lens-badge">
+                      Captured via Polarized Dermatoscope (10x) • ISIC AI Analyzed
+                    </div>
+                    <button onclick="toggleCaptureHeatmap()" id="btn-cap-hm" class="absolute bottom-2 right-2 bg-white/95 text-[#0F2942] text-[10px] font-bold px-2.5 py-1 rounded shadow">
+                      Grad-CAM Heatmap: ON
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Clinician Observation Checkboxes + Trigger Button -->
+                <div class="flex flex-wrap items-center justify-between gap-3 bg-[#F8FAFC] p-3.5 rounded-xl border border-slate-200 text-xs">
+                  <div class="flex flex-wrap gap-4">
+                    <label class="flex items-center gap-1.5 font-medium text-slate-700 cursor-pointer">
+                      <input type="checkbox" id="obs-growth" checked class="accent-[#0284C7]" /> Rapid Growth Observed
+                    </label>
+                    <label class="flex items-center gap-1.5 font-medium text-slate-700 cursor-pointer">
+                      <input type="checkbox" id="obs-bleed" checked class="accent-[#0284C7]" /> Surface Ulceration / Bleeding
+                    </label>
+                  </div>
+                  <button onclick="captureAndRunAI()" id="btn-run-ai" class="touch-target px-5 py-2.5 rounded-xl bg-[#0284C7] hover:bg-sky-700 text-white font-bold text-xs shadow transition">
+                    📷 Capture Photo & Run AI Service
+                  </button>
+                </div>
+
+                <!-- Live AI Service Output Panel (Appears after hospital takes photo) -->
+                <div id="ai-service-output" class="hidden space-y-3 pt-1">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-[#0D7377] uppercase">✓ Hospital AI Service Completed (ISIC EfficientNet-B0 + Grad-CAM + Risk Fusion)</span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-[#DC2626] text-white text-[11px] font-bold">▲ HIGH CONCERN (0.86)</span>
+                  </div>
+
+                  <div class="grid sm:grid-cols-3 gap-3 text-xs">
+                    <div class="p-3 rounded-xl bg-[#F8FAFC] border border-slate-200">
+                      <div class="text-slate-500">1. Image Quality Gate</div>
+                      <div class="font-bold text-[#16A34A] mt-0.5">Passed (Sharpness 94/100)</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-[#F8FAFC] border border-slate-200">
+                      <div class="text-slate-500">2. Top ISIC Model Class</div>
+                      <div class="font-bold text-[#0F2942] mt-0.5">Squamous Cell (SCC) — 61%</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-red-50 border border-red-200">
+                      <div class="text-red-700">3. Recommended Action</div>
+                      <div class="font-bold text-[#DC2626] mt-0.5">Schedule Biopsy / Referral</div>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+          <!-- STEP 3: LONGITUDINAL SPLIT-SCREEN COMPARISON -->
+          <div id="clinic-panel-compare" class="hidden space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+              <div>
+                <h2 class="text-lg font-bold text-[#0F2942]">Step 3: Longitudinal Hospital Visit Comparison — <span id="cmp-pt-label">PT-2026-084</span></h2>
+                <p class="text-xs text-slate-600">Side-by-side comparison of hospital baseline vs. follow-up clinical captures and Grad-CAM heatmaps.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="toggleClinicHeatmap()" id="clinic-hm-toggle" class="px-3.5 py-2 rounded-xl bg-[#0D7377] text-white text-xs font-semibold shadow">
+                  Grad-CAM Overlay: ON
+                </button>
+                <button onclick="switchClinicTab('referral')" class="px-3.5 py-2 rounded-xl bg-[#0284C7] text-white text-xs font-semibold shadow">
+                  Prepare Apeksha Referral →
+                </button>
+              </div>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-6">
+              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                <div class="flex justify-between items-center">
+                  <span class="px-2.5 py-1 rounded bg-slate-100 text-[#0F2942] text-xs font-bold">VISIT 1 • HOSPITAL BASELINE (14 OCT 2026)</span>
+                  <span class="text-xs font-bold text-slate-700">Diameter: 4.6 mm</span>
+                </div>
+                <div class="relative h-52 rounded-xl overflow-hidden border border-slate-200 lesion-base">
+                  <div class="clinic-hm-layer absolute inset-0 heatmap-overlay transition-opacity duration-300"></div>
+                </div>
+                <div class="text-xs text-slate-600 flex justify-between">
+                  <span>Fusion Score: <strong class="text-amber-700">Moderate (0.54)</strong></span>
+                  <span>Action: 6-Week Dermoscopy Monitoring</span>
+                </div>
+              </div>
+
+              <div class="bg-white p-4 rounded-2xl border-2 border-[#0284C7] shadow-sm space-y-3">
+                <div class="flex justify-between items-center">
+                  <span class="px-2.5 py-1 rounded bg-[#0284C7] text-white text-xs font-bold">VISIT 2 • HOSPITAL FOLLOW-UP (08 DEC 2026)</span>
+                  <span class="text-xs font-bold text-[#DC2626]">Diameter: 6.4 mm (+1.8 mm)</span>
+                </div>
+                <div class="relative h-52 rounded-xl overflow-hidden border border-slate-200 lesion-followup">
+                  <div class="clinic-hm-layer absolute inset-0 heatmap-overlay-followup transition-opacity duration-300"></div>
+                </div>
+                <div class="text-xs text-slate-600 flex justify-between">
+                  <span>Fusion Score: <strong class="text-[#DC2626]">High Concern (0.86)</strong></span>
+                  <span>Action: Biopsy & Tertiary Oncology Referral</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+              <div class="text-xs font-bold text-[#0F2942]">ISIC Dermoscopy Classifier — 6-Class Probability Vector (Visit 2)</div>
+              <div class="grid sm:grid-cols-3 gap-3 text-xs">
+                <div>
+                  <div class="flex justify-between mb-1"><span>Squamous Cell Carcinoma (SCC)</span><strong>61%</strong></div>
+                  <div class="h-2 bg-slate-100 rounded-full overflow-hidden"><div class="bg-[#DC2626] h-full w-[61%]"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1"><span>Basal Cell Carcinoma (BCC)</span><strong>22%</strong></div>
+                  <div class="h-2 bg-slate-100 rounded-full overflow-hidden"><div class="bg-[#D97706] h-full w-[22%]"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1"><span>Actinic Keratosis (Pre-malignant)</span><strong>11%</strong></div>
+                  <div class="h-2 bg-slate-100 rounded-full overflow-hidden"><div class="bg-[#0284C7] h-full w-[11%]"></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- STEP 4: XAI INSPECTOR & APEKSHA REFERRAL PACKET -->
+          <div id="clinic-panel-referral" class="hidden space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+              <div>
+                <h2 class="text-lg font-bold text-[#0F2942]">Step 4: Deterministic Risk Fusion & Tertiary Oncology Referral</h2>
+                <p class="text-xs text-slate-600">Standardized visual & clinical referral packet for Apeksha Hospital (Maharagama) or provincial oncology units.</p>
+              </div>
+              <button onclick="exportApekshaPdf()" id="btn-export-apeksha" class="px-4 py-2.5 rounded-xl bg-[#0284C7] hover:bg-sky-700 text-white text-xs font-bold shadow">
+                Export Tertiary Referral PDF
+              </button>
+            </div>
+
+            <div class="grid lg:grid-cols-2 gap-6">
+              <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 text-xs">
+                <div class="font-bold text-sm text-[#0F2942]">Inspectable Risk Fusion Breakdown (No LLM Scoring)</div>
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-slate-200 text-slate-500">
+                      <th class="py-1.5">Evidence Factor</th>
+                      <th class="py-1.5">Observed Value</th>
+                      <th class="py-1.5 text-right">Contribution</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    <tr><td class="py-2 font-medium">ISIC Dermoscopy Signal</td><td>SCC/BCC Combined (0.83)</td><td class="text-right font-bold text-[#0F2942]">+0.42</td></tr>
+                    <tr><td class="py-2 font-medium">Longitudinal Size Drift</td><td>+1.8 mm in 8 weeks</td><td class="text-right font-bold text-[#DC2626]">+0.26</td></tr>
+                    <tr><td class="py-2 font-medium">Clinician ABCDE Findings</td><td>Bleeding + Irregular Border</td><td class="text-right font-bold text-[#0F2942]">+0.18</td></tr>
+                    <tr class="bg-red-50/70"><td class="py-2 font-bold text-[#0F2942]">Total Deterministic Score</td><td class="font-bold text-[#DC2626]">HIGH CONCERN</td><td class="text-right font-bold text-[#DC2626]">0.86 / 1.00</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="bg-white p-5 rounded-2xl border-2 border-[#0F2942] shadow-sm space-y-3 text-xs">
+                <div class="flex justify-between items-center border-b border-slate-200 pb-2">
+                  <span class="font-bold text-[#0F2942]">TERTIARY ONCOLOGY REFERRAL SUMMARY</span>
+                  <span class="px-2 py-0.5 rounded bg-teal-50 text-[#0D7377] font-bold">SL-REF-2026-884</span>
+                </div>
+                <div class="space-y-1 text-slate-700">
+                  <div><strong>Referring Hospital:</strong> <span id="ref-hosp-name">Dermatology Unit — NHSL</span></div>
+                  <div><strong>Target Tertiary Center:</strong> Apeksha Hospital (National Cancer Institute), Maharagama</div>
+                  <div><strong>Patient Record:</strong> <span id="ref-pt-info">PT-2026-084 (K. M. Bandara, 54M, Anuradhapura)</span></div>
+                  <div><strong>Clinical Summary:</strong> Rapidly evolving hyperkeratotic lesion (+1.8 mm over 8 weeks; current diameter 6.4 mm). Punch biopsy scheduled; calibrated hospital dermoscopic images + Grad-CAM attention maps attached.</div>
+                </div>
+                <div id="export-toast" class="hidden p-2.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 font-semibold">
+                  ✓ Referral Packet (SL-REF-2026-884.pdf) generated with calibrated Baseline & Follow-Up overlays!
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: REGISTER NEW PATIENT IN HOSPITAL SAAS -->
+  <div id="modal-new-patient" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 shadow-2xl space-y-4 text-xs">
+      <div class="flex justify-between items-center border-b border-slate-200 pb-3">
+        <h3 class="font-bold text-base text-[#0F2942]">Register New Hospital Patient</h3>
+        <button onclick="closeModals()" class="text-slate-400 hover:text-slate-700 font-bold text-base">✕</button>
+      </div>
+      <p class="text-slate-600">Enroll the patient into your hospital registry first. Once registered, you will be taken directly to the Clinical Imaging Station to take a lesion photo and run the AI service.</p>
+      <form onsubmit="addNewPatient(event)" class="space-y-3">
+        <div>
+          <label class="block font-bold text-[#0F2942] mb-1">Patient Full Name / Initials *</label>
+          <input type="text" id="np-name" required placeholder="e.g., R. M. Herath" class="w-full touch-target rounded-xl border border-slate-300 px-3" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-[#0F2942] mb-1">Age & Sex *</label>
+            <input type="text" id="np-age" required value="61M" class="w-full touch-target rounded-xl border border-slate-300 px-3" />
+          </div>
+          <div>
+            <label class="block font-bold text-[#0F2942] mb-1">District *</label>
+            <input type="text" id="np-dist" required value="Kurunegala" class="w-full touch-target rounded-xl border border-slate-300 px-3" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold text-[#0F2942] mb-1">Primary Lesion Anatomical Site *</label>
+          <input type="text" id="np-site" required value="Right Cheek / Temple (#L1)" class="w-full touch-target rounded-xl border border-slate-300 px-3" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModals()" class="px-4 py-2.5 rounded-xl border border-slate-300 font-semibold">Cancel</button>
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#0284C7] text-white font-bold">Register & Proceed to Photo Capture →</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // --- TRILINGUAL DICTIONARY (EN / SI / TA) ---
+    const i18n = {
+      en: {
+        tagline: "Explainable Skin Triage & Clinical SaaS",
+        safetyBanner: "DermAssist provides AI-assisted preliminary screening and clinical documentation support—not a standalone medical diagnosis.",
+        heroTitle: "Accessible Citizen Self-Check & Standalone Hospital Skin Cancer SaaS",
+        heroDesc: "DermAssist operates as two independent, purpose-built solutions: a free, zero-login mobile screening tool for Sri Lankan citizens, and an isolated multi-tenant SaaS platform where hospitals register patients, capture clinical lesion photos, run AI analysis, and manage oncology referrals.",
+        cardATitle: "Public Mobile Skin Self-Check",
+        cardADesc: "A standalone smartphone screening tool for everyday adults and outdoor workers. No account or hospital link required—capture a photo, answer 3 ABCDE questions, inspect a Grad-CAM heatmap, and find your nearest district dermatology clinic.",
+        launchPublic: "Open Public Mobile App",
+        cardBTitle: "Hospital & Skin Clinic SaaS",
+        cardBDesc: "A self-contained clinical SaaS for hospitals and skin clinics. Register your hospital, enroll skin cancer/lesion patients directly, capture dermoscopic or macro lesion photos on-site, run the clinical AI service, and export Apeksha Hospital referral PDFs.",
+        mobHeader: "Public Skin Check",
+        captureHint: "Center the skin spot inside the circle. Keep your phone 15 cm away in bright natural light.",
+        consentText: "I understand this tool provides preliminary screening support only and does not replace a doctor.",
+        btnCapture: "Capture & Check Image Quality",
+        ragText: "A changing or multicolored skin spot should be examined by a dermatologist using a dermatoscope. Early evaluation at a regional skin clinic allows simple, timely treatment if needed."
+      },
+      si: {
+        tagline: "පැහැදිලි කළ හැකි AI සම පරීක්ෂා කිරීමේ සහ රෝහල් SaaS පද්ධතිය",
+        safetyBanner: "DermAssist යනු මූලික පරීක්ෂණ සහායකයෙකු පමණි — මෙය වෛද්‍ය රෝග විනිශ්චයක් නොවේ.",
+        heroTitle: "මහජන ස්වයං-පරීක්ෂණ යෙදුම සහ රෝහල් සමේ පිළිකා කළමනාකරණ SaaS පද්ධතිය",
+        heroDesc: "DermAssist ස්වාධීන පද්ධති දෙකක් ලෙස ක්‍රියාත්මක වේ: මහජනතාව සඳහා නොමිලේ ජංගම පරීක්ෂණ යෙදුමක් සහ රෝහල්වලට රෝගීන් ලියාපදිංචි කර ඡායාරූප ගෙන AI විශ්ලේෂණය කළ හැකි SaaS වේදිකාවකි.",
+        cardATitle: "මහජන ජංගම සම පරීක්ෂාව",
+        cardADesc: "සාමාන්‍ය ජනතාව සඳහා ස්වාධීන ජංගම යෙදුමකි. ලියාපදිංචි වීමක් අවශ්‍ය නොවේ — ඡායාරූපයක් ගෙන ප්‍රශ්න 3කට පිළිතුරු දී ළඟම ඇති දිස්ත්‍රික් සමේ රෝග සායනය සොයා ගන්න.",
+        launchPublic: "මහජන ජංගම යෙදුම විවෘත කරන්න",
+        cardBTitle: "රෝහල් සහ සායන SaaS ද්වාරය",
+        cardBDesc: "රෝහල් ලියාපදිංචි වී රෝගීන් ඇතුළත් කර ගැනීමට, සායනයේදී ඡායාරූප ගෙන AI පරීක්ෂාව ක්‍රියාත්මක කිරීමට සහ අපේක්ෂා රෝහල වෙත වාර්තා යැවීමට.",
+        mobHeader: "මහජන සම පරීක්ෂාව",
+        captureHint: "සමේ ලපය රවුම මැදට තබා හොඳ ආලෝකයක් ඇති තැනක සිට ඡායාරූපය ගන්න.",
+        consentText: "මෙය මූලික පරීක්ෂණ සහායකයෙකු පමණක් බවත් වෛද්‍ය උපදෙස් සඳහා ආදේශකයක් නොවන බවත් මම තේරුම් ගනිමි.",
+        btnCapture: "ඡායාරූපය ගෙන ගුණාත්මකභාවය පරීක්ෂා කරන්න",
+        ragText: "වෙනස් වන හෝ බහු-වර්ණ සමේ ලපයක් චර්ම රෝග විශේෂඥ වෛද්‍යවරයෙකු ලවා පරීක්ෂා කර ගැනීම වැදගත් වේ. ළඟම ඇති දිස්ත්‍රික් රෝහලේ සමේ රෝග සායනයට යොමු වන්න."
+      },
+      ta: {
+        tagline: "விளக்கக்கூடிய AI தோல் பரிசோதனை மற்றும் மருத்துவமனை SaaS தளம்",
+        safetyBanner: "DermAssist என்பது ஆரம்பகட்ட பரிசோதனை உதவி மட்டுமே — இது மருத்துவ நோயறிதல் அல்ல.",
+        heroTitle: "பொதுமக்கள் சுய-பரிசோதனை செயலி மற்றும் மருத்துவமனை தோல் புற்றுநோய் SaaS தளம்",
+        heroDesc: "DermAssist இரண்டு சுயாதீன தளங்களாக செயல்படுகிறது: பொதுமக்களுக்கான இலவச மொபைல் பரிசோதனை செயலி மற்றும் மருத்துவமனைகள் நோயாளிகளைப் பதிவுசெய்து புகைப்படம் எடுத்து AI பகுப்பாய்வு செய்யும் SaaS தளம்.",
+        cardATitle: "பொதுமக்கள் மொபைல் தோல் பரிசோதனை",
+        cardADesc: "பொதுமக்களுக்கான சுயாதீன மொபைல் செயலி. கணக்கு தேவையில்லை — புகைப்படம் எடுத்து 3 கேள்விகளுக்கு பதிலளித்து அருகிலுள்ள மாவட்ட தோல் மருத்துவமனையை கண்டறியவும்.",
+        launchPublic: "மொபைல் செயலியைத் திறக்கவும்",
+        cardBTitle: "மருத்துவமனை SaaS தளம்",
+        cardBDesc: "மருத்துவமனைகள் பதிவுசெய்து நோயாளிகளைச் சேர்க்கவும், மருத்துவமனையில் புகைப்படம் எடுத்து AI சேவையை இயக்கவும், பரிந்துரை அறிக்கைகளை உருவாக்கவும்.",
+        mobHeader: "பொது தோல் பரிசோதனை",
+        captureHint: "தோல் புள்ளியை வட்டத்தின் மையத்தில் வைத்து வெளிச்சமான இடத்தில் புகைப்படம் எடுக்கவும்.",
+        consentText: "இது ஆரம்பகட்ட பரிசோதனை உதவி மட்டுமே, மருத்துவ ஆலோசனைக்கு மாற்றல்ல என்பதை நான் புரிந்துகொள்கிறேன்.",
+        btnCapture: "புகைப்படம் எடுத்து தரத்தை சரிபார்க்கவும்",
+        ragText: "நிறம் அல்லது அளவு மாறும் தோல் புள்ளியை தோல் மருத்துவரிடம் பரிசோதிப்பது அவசியம். அருகிலுள்ள மாவட்ட தோல் மருத்துவமனையை அணுகவும்."
+      }
+    };
+
+    function setLang(lang) {
+      ['en', 'si', 'ta'].forEach(l => {
+        const btn = document.getElementById('lang-' + l);
+        btn.className = l === lang
+          ? 'px-2.5 py-1 rounded text-xs font-semibold bg-[#0284C7] text-white'
+          : 'px-2.5 py-1 rounded text-xs font-semibold text-slate-200 hover:text-white';
+      });
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (i18n[lang] && i18n[lang][key]) {
+          el.textContent = i18n[lang][key];
+        }
+      });
+    }
+
+    // --- PORTAL SWITCHING ---
+    function switchPortal(portal) {
+      ['landing', 'public', 'register', 'clinic'].forEach(p => {
+        document.getElementById('view-' + p).classList.add('hidden');
+        const nav = document.getElementById('nav-' + p);
+        if (nav) {
+          nav.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white transition';
+        }
+      });
+      document.getElementById('view-' + portal).classList.remove('hidden');
+      const activeNav = document.getElementById('nav-' + portal);
+      if (activeNav) {
+        activeNav.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-[#0284C7] text-white';
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // --- HOSPITAL SAAS REGISTRATION HANDLER ---
+    function registerHospitalTenant(e) {
+      e.preventDefault();
+      const hospName = document.getElementById('reg-hosp-name').value;
+      const district = document.getElementById('reg-hosp-district').value;
+      const docName = document.getElementById('reg-doc-name').value;
+      const slmc = document.getElementById('reg-doc-slmc').value;
+      const plan = document.querySelector('input[name="saas-plan"]:checked').value;
+
+      document.getElementById('tenant-hosp-title').textContent = hospName;
+      document.getElementById('tenant-doc-subtitle').textContent = `${docName} (${slmc})`;
+      document.getElementById('tenant-hosp-meta').textContent = `${district} District • Verified Tenant`;
+      document.getElementById('tenant-plan-badge').textContent = `SAAS • ${plan.toUpperCase()}`;
+      document.getElementById('ref-hosp-name').textContent = `${hospName} (${district})`;
+
+      switchPortal('clinic');
+      switchClinicTab('patients');
+    }
+
+    // --- HOSPITAL PATIENT REGISTRY & PHOTO-TO-AI WORKFLOW ---
+    let patientList = [
+      { id: "PT-2026-084", name: "K. M. Bandara", demo: "54M • Anuradhapura", site: "Left Dorsal Forearm (#L1)", risk: "HIGH", stage: "Biopsy Scheduled", photoCaptured: true },
+      { id: "PT-2026-085", name: "R. M. Herath", demo: "61M • Kurunegala", site: "Right Cheek / Temple (#L1)", risk: "PENDING", stage: "Registered • Awaiting Photo", photoCaptured: false },
+      { id: "PT-2026-079", name: "S. W. Perera", demo: "63F • Colombo", site: "Nasal Bridge (#L1)", risk: "HIGH", stage: "Referred to Apeksha", photoCaptured: true },
+      { id: "PT-2026-065", name: "N. G. Silva", demo: "39F • Gampaha", site: "Right Shoulder (#L1)", risk: "LOW", stage: "Routine Observation", photoCaptured: true }
+    ];
+    let activePatientId = "PT-2026-084";
+    let statusFilter = "ALL";
+
+    function renderPatients() {
+      const tbody = document.getElementById('patient-table-body');
+      const query = (document.getElementById('patient-search').value || '').toLowerCase();
+      tbody.innerHTML = '';
+
+      const filtered = patientList.filter(p => {
+        const matchesStatus = statusFilter === 'ALL' || p.risk === statusFilter;
+        const matchesQuery = p.id.toLowerCase().includes(query) || p.name.toLowerCase().includes(query) || p.demo.toLowerCase().includes(query);
+        return matchesStatus && matchesQuery;
+      });
+
+      document.getElementById('kpi-total-pts').textContent = patientList.length;
+      document.getElementById('kpi-pending-pts').textContent = patientList.filter(p => p.risk === 'PENDING').length;
+      document.getElementById('kpi-high-pts').textContent = patientList.filter(p => p.risk === 'HIGH').length;
+
+      filtered.forEach(p => {
+        let badge = `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">● LOW CONCERN</span>`;
+        let actionBtn = `<button onclick="openPatientForCapture('${p.id}')" class="px-3 py-1.5 rounded-lg bg-[#0F2942] hover:bg-slate-800 text-white font-semibold text-[11px]">Inspect Case →</button>`;
+
+        if (p.risk === 'HIGH') {
+          badge = `<span class="px-2 py-0.5 rounded-full bg-red-100 text-[#DC2626] font-bold text-[10px]">▲ HIGH CONCERN</span>`;
+        } else if (p.risk === 'PENDING') {
+          badge = `<span class="px-2 py-0.5 rounded-full bg-sky-100 text-[#0284C7] font-bold text-[10px]">📷 NO PHOTO YET</span>`;
+          actionBtn = `<button onclick="openPatientForCapture('${p.id}')" class="px-3 py-1.5 rounded-lg bg-[#0284C7] hover:bg-sky-700 text-white font-bold text-[11px] shadow-xs">Take Photo & Run AI →</button>`;
+        }
+
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-sky-50/50 transition";
+        tr.innerHTML = `
+          <td class="py-3 px-4 font-bold text-[#0F2942]">${p.id}</td>
+          <td class="py-3 px-4"><div class="font-semibold text-slate-800">${p.name}</div><div class="text-[11px] text-slate-500">${p.demo}</div></td>
+          <td class="py-3 px-4 font-medium text-slate-700">${p.site}</td>
+          <td class="py-3 px-4">${badge}</td>
+          <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">${p.stage}</span></td>
+          <td class="py-3 px-4 text-right">${actionBtn}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function filterPatients() { renderPatients(); }
+    function setStatusFilter(st) { statusFilter = st; renderPatients(); }
+
+    function openPatientForCapture(ptId) {
+      activePatientId = ptId;
+      const pt = patientList.find(p => p.id === ptId) || patientList[0];
+
+      document.getElementById('sidebar-pt-id').textContent = pt.id;
+      document.getElementById('sidebar-pt-demo').textContent = `${pt.name} • ${pt.demo}`;
+      document.getElementById('sidebar-pt-status').textContent = `${pt.risk} • ${pt.stage}`;
+      document.getElementById('bm-pt-label').textContent = `${pt.id} (${pt.name})`;
+      document.getElementById('cmp-pt-label').textContent = `${pt.id} — ${pt.site}`;
+      document.getElementById('ref-pt-info').textContent = `${pt.id} (${pt.name}, ${pt.demo}) • Site: ${pt.site}`;
+      document.getElementById('pin-l1-title').textContent = pt.site;
+
+      // Reset capture station based on whether this patient already had a photo captured
+      if (pt.photoCaptured) {
+        document.getElementById('pre-capture-view').classList.add('hidden');
+        document.getElementById('post-capture-view').classList.remove('hidden');
+        document.getElementById('ai-service-output').classList.remove('hidden');
+        document.getElementById('pin-l1-sub').textContent = "Photo Captured • AI Analyzed";
+        document.getElementById('btn-run-ai').textContent = "📷 Re-Capture Photo & Re-Run AI";
+      } else {
+        document.getElementById('pre-capture-view').classList.remove('hidden');
+        document.getElementById('post-capture-view').classList.add('hidden');
+        document.getElementById('ai-service-output').classList.add('hidden');
+        document.getElementById('pin-l1-sub').textContent = "Awaiting Hospital Photo";
+        document.getElementById('btn-run-ai').textContent = "📷 Capture Photo & Run AI Service";
+      }
+
+      switchClinicTab('capture');
+    }
+
+    function captureAndRunAI() {
+      const btn = document.getElementById('btn-run-ai');
+      btn.textContent = "⏳ Running ISIC AI & Grad-CAM Service...";
+      btn.classList.add('ai-running-pulse');
+
+      setTimeout(() => {
+        btn.classList.remove('ai-running-pulse');
+        btn.textContent = "✓ AI Service Completed (Re-Capture)";
+
+        // Show captured clinical photo + heatmap + AI breakdown
+        document.getElementById('pre-capture-view').classList.add('hidden');
+        document.getElementById('post-capture-view').classList.remove('hidden');
+        document.getElementById('ai-service-output').classList.remove('hidden');
+        document.getElementById('pin-l1-sub').textContent = "Photo Captured • High Concern (0.86)";
+
+        // Update active patient record in registry
+        const pt = patientList.find(p => p.id === activePatientId);
+        if (pt) {
+          pt.photoCaptured = true;
+          pt.risk = "HIGH";
+          pt.stage = "AI Screened • Biopsy Due";
+          document.getElementById('sidebar-pt-status').textContent = "HIGH • Biopsy Due";
+          renderPatients();
+        }
+      }, 650);
+    }
+
+    let capHeatmapOn = true;
+    function toggleCaptureHeatmap() {
+      capHeatmapOn = !capHeatmapOn;
+      document.getElementById('capture-hm-overlay').style.opacity = capHeatmapOn ? '1' : '0';
+      document.getElementById('btn-cap-hm').textContent = capHeatmapOn ? 'Grad-CAM Heatmap: ON' : 'Grad-CAM Heatmap: OFF';
+    }
+
+    function openNewPatientModal() { document.getElementById('modal-new-patient').classList.remove('hidden'); }
+    function closeModals() { document.getElementById('modal-new-patient').classList.add('hidden'); }
+
+    function addNewPatient(e) {
+      e.preventDefault();
+      const newId = "PT-2026-0" + (86 + patientList.length);
+      patientList.unshift({
+        id: newId,
+        name: document.getElementById('np-name').value,
+        demo: `${document.getElementById('np-age').value} • ${document.getElementById('np-dist').value}`,
+        site: document.getElementById('np-site').value,
+        risk: "PENDING",
+        stage: "Registered • Awaiting Photo",
+        photoCaptured: false
+      });
+      closeModals();
+      renderPatients();
+      openPatientForCapture(newId);
+    }
+
+    // --- PUBLIC MOBILE FLOW LOGIC ---
+    const abcdeQuestions = [
+      {
+        cat: "E — Evolution / Recent Change",
+        q: "Has this mole or spot grown larger or changed shape over the last 3 months?",
+        help: "Compare with older photos or ask a family member if the edges look wider."
+      },
+      {
+        cat: "B & C — Border & Color Variation",
+        q: "Does the spot have uneven scalloped edges or more than one shade (brown, black, red)?",
+        help: "Benign spots usually have one uniform color and smooth round borders."
+      },
+      {
+        cat: "Symptoms — Bleeding or Oozing",
+        q: "Does the spot bleed easily, ooze fluid, crust over, or fail to heal after 3 weeks?",
+        help: "Persistent non-healing sores are a key warning sign for Squamous/Basal Cell lesions."
+      }
+    ];
+    let currentQ = 0;
+    let mobHeatmapOn = true;
+
+    function goMobileStep(step) {
+      ['1', '2', '3', '4', 'error'].forEach(s => {
+        document.getElementById('mob-step-' + s).classList.add('hidden');
+      });
+      document.getElementById('mob-step-' + step).classList.remove('hidden');
+
+      const stepNum = step === 'error' ? 1 : Number(step);
+      for (let i = 1; i <= 4; i++) {
+        document.getElementById('mob-prog-' + i).className =
+          i <= stepNum ? 'h-1.5 rounded-full bg-white' : 'h-1.5 rounded-full bg-white/30';
+      }
+      if (step === 2) renderQuestion();
+    }
+
+    function renderQuestion() {
+      const item = abcdeQuestions[currentQ];
+      document.getElementById('q-counter').textContent = `Question ${currentQ + 1} of ${abcdeQuestions.length}`;
+      document.getElementById('q-category').textContent = item.cat;
+      document.getElementById('q-text').textContent = item.q;
+      document.getElementById('q-helper').textContent = item.help;
+    }
+
+    function answerQuestion(ans) {
+      if (currentQ < abcdeQuestions.length - 1) {
+        currentQ++;
+        renderQuestion();
+      } else {
+        goMobileStep(3);
+      }
+    }
+
+    function prevQuestion() {
+      if (currentQ > 0) {
+        currentQ--;
+        renderQuestion();
+      } else {
+        goMobileStep(1);
+      }
+    }
+
+    function resetPublicFlow() {
+      currentQ = 0;
+      goMobileStep(1);
+    }
+
+    function toggleMobHeatmap() {
+      mobHeatmapOn = !mobHeatmapOn;
+      const layer = document.getElementById('mob-heatmap-layer');
+      const btn = document.getElementById('mob-hm-toggle');
+      layer.style.opacity = mobHeatmapOn ? '1' : '0';
+      btn.textContent = mobHeatmapOn ? 'Heatmap: ON' : 'Heatmap: OFF';
+      btn.className = mobHeatmapOn
+        ? 'text-[11px] px-2.5 py-1 rounded-lg bg-[#0284C7] text-white font-semibold'
+        : 'text-[11px] px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700 font-semibold';
+    }
+
+    const districtData = {
+      colombo: {
+        name: "National Hospital of Sri Lanka (NHSL) — Dermatology Unit",
+        hours: "OPD Skin Clinic: Mon–Sat, 8:00 AM – 12:00 PM",
+        pathway: "Tertiary Oncology Link: Coordinates with Apeksha Hospital, Maharagama only if biopsy confirms malignancy."
+      },
+      kandy: {
+        name: "National Hospital Kandy — Dermatology Unit",
+        hours: "OPD Skin Clinic: Mon–Sat, 8:00 AM – 12:00 PM",
+        pathway: "Tertiary Oncology Link: Coordinates with Kandy Oncology Unit & Apeksha Hospital, Maharagama."
+      },
+      galle: {
+        name: "Teaching Hospital Karapitiya — Dermatology Clinic",
+        hours: "OPD Skin Clinic: Mon–Sat, 8:00 AM – 12:00 PM",
+        pathway: "Tertiary Oncology Link: Coordinates with Karapitiya Cancer Unit & Apeksha Hospital, Maharagama."
+      },
+      anuradhapura: {
+        name: "Teaching Hospital Anuradhapura — Dermatology Clinic",
+        hours: "OPD Skin Clinic: Mon–Fri, 8:00 AM – 12:00 PM",
+        pathway: "Tertiary Oncology Link: Regional biopsy triage first; escalates to Anuradhapura Oncology / Apeksha Hospital if needed."
+      }
+    };
+
+    function updateClinicCard() {
+      const val = document.getElementById('district-select').value;
+      const d = districtData[val];
+      document.getElementById('clinic-name').textContent = d.name;
+      document.getElementById('clinic-hours').textContent = d.hours;
+      document.getElementById('clinic-pathway').textContent = d.pathway;
+    }
+
+    function downloadSummaryAlert() {
+      const btn = document.getElementById('btn-download-card');
+      btn.textContent = "✓ Personal Summary Card Saved (DermAssist_SelfCheck.pdf)";
+      btn.className = "w-full touch-target bg-[#16A34A] text-white font-semibold rounded-xl py-2.5 text-xs shadow";
+    }
+
+    // --- HOSPITAL WORKSPACE TABS ---
+    let clinicHeatmapOn = true;
+
+    function switchClinicTab(tab) {
+      ['patients', 'capture', 'compare', 'referral'].forEach(t => {
+        document.getElementById('clinic-panel-' + t).classList.add('hidden');
+        document.getElementById('ctab-' + t).className =
+          'w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-200 hover:bg-white/10 transition';
+      });
+      document.getElementById('clinic-panel-' + tab).classList.remove('hidden');
+      document.getElementById('ctab-' + tab).className =
+        'w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-[#0284C7] text-white transition';
+    }
+
+    function selectLesion(id) {
+      document.getElementById('selected-lesion-title').textContent = `Clinical Imaging Station — Lesion #${id}`;
+    }
+
+    function setLensMode(mode) {
+      if (mode === 'dermoscope') {
+        document.getElementById('lens-derm').className = "px-3 py-1.5 bg-[#0F2942] text-white";
+        document.getElementById('lens-macro').className = "px-3 py-1.5 bg-white text-slate-700";
+        document.getElementById('lens-badge').textContent = "Captured via Polarized Dermatoscope (10x) • ISIC AI Analyzed";
+      } else {
+        document.getElementById('lens-macro').className = "px-3 py-1.5 bg-[#0F2942] text-white";
+        document.getElementById('lens-derm').className = "px-3 py-1.5 bg-white text-slate-700";
+        document.getElementById('lens-badge').textContent = "Captured via Clinical Macro DSLR • ISIC AI Analyzed";
+      }
+    }
+
+    function toggleClinicHeatmap() {
+      clinicHeatmapOn = !clinicHeatmapOn;
+      document.querySelectorAll('.clinic-hm-layer').forEach(el => {
+        el.style.opacity = clinicHeatmapOn ? '1' : '0';
+      });
+      const btn = document.getElementById('clinic-hm-toggle');
+      btn.textContent = clinicHeatmapOn ? 'Grad-CAM Overlay: ON' : 'Grad-CAM Overlay: OFF';
+      btn.className = clinicHeatmapOn
+        ? 'px-3.5 py-2 rounded-xl bg-[#0D7377] text-white text-xs font-semibold shadow'
+        : 'px-3.5 py-2 rounded-xl bg-slate-200 text-slate-700 text-xs font-semibold';
+    }
+
+    function exportApekshaPdf() {
+      document.getElementById('export-toast').classList.remove('hidden');
+      document.getElementById('btn-export-apeksha').textContent = "✓ Referral PDF Exported";
+    }
+
+    // Initialize patient registry on load
+    renderPatients();
+  </script>
+</body>
+</html>
