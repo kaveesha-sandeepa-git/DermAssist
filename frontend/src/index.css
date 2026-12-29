@@ -1,0 +1,73 @@
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: #f8fafc;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background: #f8fafc;
+  color: #1e293b;
+  font-family: Inter, sans-serif;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.heatmap-overlay {
+  background: radial-gradient(circle at 52% 48%, rgba(220, 38, 38, 0.78) 0%, rgba(217, 119, 6, 0.65) 28%, rgba(2, 132, 199, 0.45) 55%, rgba(15, 41, 66, 0.1) 78%);
+  mix-blend-mode: multiply;
+}
+
+.heatmap-overlay-followup {
+  background: radial-gradient(circle at 50% 50%, rgba(220, 38, 38, 0.88) 0%, rgba(217, 119, 6, 0.78) 38%, rgba(2, 132, 199, 0.5) 65%, rgba(15, 41, 66, 0.12) 85%);
+  mix-blend-mode: multiply;
+}
+
+.lesion-base {
+  background: radial-gradient(circle at 50% 50%, #5c3a21 0%, #8d5b3c 35%, #d6a98a 65%, #e6bfa5 100%);
+}
+
+.lesion-followup {
+  background: radial-gradient(circle at 48% 52%, #3b1e10 0%, #6e3d23 44%, #cfa080 72%, #e6bfa5 100%);
+}
+
+.touch-target {
+  min-height: 48px;
+}
+
+@keyframes pulseGlow {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.ai-running-pulse {
+  animation: pulseGlow 1s infinite;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: #cbd5e1;
+}
