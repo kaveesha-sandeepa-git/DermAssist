@@ -1,0 +1,16 @@
+{
+  "tagline": "Explainable Skin Triage & Clinical SaaS",
+  "safetyBanner": "DermAssist provides AI-assisted preliminary screening and clinical documentation support—not a standalone medical diagnosis.",
+  "heroTitle": "Accessible Citizen Self-Check & Standalone Hospital Skin Cancer SaaS",
+  "heroDesc": "DermAssist operates as two independent, purpose-built solutions: a free, zero-login mobile screening tool for Sri Lankan citizens, and an isolated multi-tenant SaaS platform where hospitals register patients, capture clinical lesion photos, run AI analysis, and manage oncology referrals.",
+  "cardATitle": "Public Mobile Skin Self-Check",
+  "cardADesc": "A standalone smartphone screening tool for everyday adults and outdoor workers. No account or hospital link required—capture a photo, answer 3 ABCDE questions, inspect a Grad-CAM heatmap, and find your nearest district dermatology clinic.",
+  "launchPublic": "Open Public Mobile App",
+  "cardBTitle": "Hospital & Skin Clinic SaaS",
+  "cardBDesc": "A self-contained clinical SaaS for hospitals and skin clinics. Register your hospital, enroll skin cancer/lesion patients directly, capture dermoscopic or macro lesion photos on-site, run the clinical AI service, and export Apeksha Hospital referral PDFs.",
+  "mobHeader": "Public Skin Check",
+  "captureHint": "Center the skin spot inside the circle. Keep your phone 15 cm away in bright natural light.",
+  "consentText": "I understand this tool provides preliminary screening support only and does not replace a doctor.",
+  "btnCapture": "Capture & Check Image Quality",
+  "ragText": "A changing or multicolored skin spot should be examined by a dermatologist using a dermatoscope. Early evaluation at a regional skin clinic allows simple, timely treatment if needed."
+}
